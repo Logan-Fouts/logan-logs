@@ -59,6 +59,173 @@ const CodeBlock = ({ code, language }) => {
 
 export const posts = [
   {
+    slug: "plink-hall-effect-midi-keyboard",
+    title: "Plink: A Hall-Effect MIDI Keyboard on a Raspberry Pi Pico",
+    date: "December 8, 2026",
+    tagLine: "16 magnetic keys, velocity from timing, a looper, and a knob with too many modes",
+    imgSrc: "/Plink/plink-render.jpg",
+    imgDescription: "Render of Plink with its LEDs lit",
+    summary: "Built a velocity-sensitive 16-key USB MIDI keyboard around a Raspberry Pi Pico and Hall-effect switches, with a custom KiCad PCB, per-key LEDs, a looper, and an experimental improviser that answers what you play.",
+    content: (
+      <div className="space-y-6 mb-10">
+        <a href="https://github.com/Logan-Fouts/Plink">
+          <h1 className="text-3xl font-bold mb-4 text-green-700 underline">
+            Plink: A Hall-Effect MIDI Keyboard on a Raspberry Pi Pico
+          </h1>
+        </a>
+
+        <p className="italic text-gray-600">
+          Sixteen keys, a Pico, and way more knob modes than a sixteen key keyboard probably needs.
+        </p>
+
+        <section className="space-y-4">
+          <Heading size="h2">What It Is</Heading>
+          <p>
+            Plink is a small USB MIDI keyboard. It has 16 keys with an LED for each one, two buttons for transposing, and a rotary encoder. Plug it in and it shows up as a MIDI device on Windows, macOS or Linux. No drivers.
+          </p>
+          <p>
+            The keys are velocity sensitive, so a soft press plays a quiet note and a hard press plays a loud one. With normal key switches you only get on or off, so that meant doing something different with the switches.
+          </p>
+
+          <div className="my-4">
+            <img
+              src="/Plink/plink-assembled-top.jpg"
+              alt="Assembled Plink keyboard with 16 green Hall-effect switches, a Raspberry Pi Pico, a column of LEDs and a rotary encoder"
+              className="w-full rounded"
+            />
+            <p className="text-sm text-gray-600 mt-2">The v1.0 board in its case. Pico on the left, LEDs along the top, encoder and transpose buttons on the right.</p>
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <Heading size="h2">Magnets Instead of Contacts</Heading>
+          <p>
+            The keys are Hall-effect switches. There&apos;s a magnet in the stem, and under each switch is an SS49E linear Hall sensor. Nothing clicks closed. The sensor puts out a voltage that changes as the magnet gets closer, so the Pico can tell how far down a key is at any point in its travel.
+          </p>
+          <p>
+            The Pico only has three ADC pins and there are 16 sensors. All of them go through a CD74HC4067, which is a 16 channel analog mux, into a single ADC pin. The firmware picks a channel, waits 10 µs, and reads it.
+          </p>
+          <p>
+            That mostly worked. The problem was that pressing one key made the keys next to it look pressed too. The ADC&apos;s sample-and-hold capacitor was still holding charge from the last channel, so a pressed key bled into whatever got read next. The fix was to throw away the first reading after switching channels and average the next four. Now pressing one key moves one channel.
+          </p>
+        </section>
+
+        <section className="space-y-4">
+          <Heading size="h2">Velocity Is Just Timing</Heading>
+          <p>
+            Each raw reading gets turned into a position from 0 to 1000. When a key passes 20% of its travel a timer starts. When it gets to 70% the note fires, and however long that took becomes the velocity. If the key comes back up before it hits 70%, nothing plays.
+          </p>
+          <p>
+            A 2 ms trip is velocity 127 and 80 ms is velocity 1. A straight line between those two feels bad, because pretty much every normal to hard press lands under 10 ms and they all get squished into the top 15 velocities. A log curve spreads them out, and that&apos;s closer to how loudness actually sounds to us anyway. There&apos;s also a knob mode that bends the curve softer or louder if you want.
+          </p>
+          <p>
+            Every sensor and magnet is a little different, so each key calibrates itself. At power-up it reads each key 32 times and saves the average as that key&apos;s resting value. That&apos;s why you have to keep your hands off it when you plug it in. The fully pressed value gets learned while you play. If a key goes further than it expected, it updates, but only if two readings in a row agree. Otherwise one bad reading from a flaky solder joint would stretch the range for good, and that key would never trigger again.
+          </p>
+        </section>
+
+        <section className="space-y-4">
+          <Heading size="h2">The Knob Does Too Much</Heading>
+          <p>
+            Click the encoder to change modes and turn it to change the value. While you turn it, the key LEDs light up in that mode&apos;s color with a little level meter. Right now it has:
+          </p>
+          <ul className="list-disc list-inside space-y-2">
+            <li>Mod wheel (MIDI CC 1)</li>
+            <li>Velocity curve</li>
+            <li>Chords, where every key plays an octave, power chord, major, minor, sus4, maj7 or min7</li>
+            <li>Arpeggiator</li>
+            <li>Pitch bend that springs back to center</li>
+            <li>LED brightness</li>
+            <li>Looper layers</li>
+            <li>Ghost</li>
+          </ul>
+          <p>
+            In looper mode the two transpose buttons turn into record and play/stop. You record a loop, stack up to 8 overdub layers on it, and turn the knob to undo or redo layers. The looper always keeps room for the note-off of every note that&apos;s still on, so even a full buffer can&apos;t leave a note stuck.
+          </p>
+
+          <div className="my-4">
+            <img
+              src="/Plink/plink-rainbow-leds.jpg"
+              alt="Plink keyboard plugged in over USB with its column of LEDs lit in a rainbow"
+              className="w-full rounded"
+            />
+            <p className="text-sm text-gray-600 mt-2">The startup rainbow. It plays a short jingle over MIDI at the same time.</p>
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <Heading size="h2">Ghost</Heading>
+          <p>
+            This one is experimental and definitely the weirdest thing on here. It&apos;s a call and response thing. You play a phrase and then rest for two beats. Plink figures out your tempo from the gaps between your notes, waits for the next bar line, and plays back an answer that&apos;s as many bars long as your phrase was.
+          </p>
+          <p>
+            The notes come from a Markov chain built out of the last 128 notes you played, so it stays in whatever key you&apos;re in. It ends on your &quot;home&quot; note, which is just the note you&apos;ve been leaning on the most, and it lands on a beat. On low settings it reuses your rhythm. Turn it up and it starts varying the rhythm and jumping around more. Press any key and it stops so you can take over.
+          </p>
+          <p>
+            Its notes go through the looper too, so you can overdub one of its answers into a loop.
+          </p>
+        </section>
+
+        <section className="space-y-4">
+          <Heading size="h2">The Board and the Case</Heading>
+          <p>
+            The PCB is done in KiCad. I ended up making my own footprints and 3D models for the Hall sensor, the switch and sensor combo, and the NeoPixels (both the 5050 SMD ones and the 8mm through hole ones). The case is modeled in FreeCAD. I rendered it before building it, so here&apos;s the plan next to how it came out.
+          </p>
+
+          <div className="my-4">
+            <img
+              src="/Plink/plink-render.jpg"
+              alt="3D render of the Plink keyboard with lit LEDs"
+              className="w-full rounded"
+            />
+            <p className="text-sm text-gray-600 mt-2">The render</p>
+          </div>
+
+          <div className="my-4">
+            <img
+              src="/Plink/plink-blue-leds.jpg"
+              alt="Assembled Plink keyboard with its LEDs lit blue"
+              className="w-full rounded"
+            />
+            <p className="text-sm text-gray-600 mt-2">The real one</p>
+          </div>
+
+          <div className="my-4">
+            <img
+              src="/Plink/plink-case-bottom.jpg"
+              alt="Bottom of the black Plink case with the name PLINK cut through it"
+              className="w-full rounded"
+            />
+            <p className="text-sm text-gray-600 mt-2">Bottom of the case, with the name cut all the way through</p>
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <Heading size="h2">Unit Tests for a Keyboard</Heading>
+          <p>
+            Partway through I split the code that touches the Pico away from the actual logic so I could test it. Anything hardware goes through a small abstraction layer. The pure parts (mux reading, the key state machine, encoder decoding, button debouncing, the looper and the ghost) take readings and timestamps as plain arguments. That means they build and run on my desktop against fake hardware, using Unity for the tests.
+          </p>
+          <p>
+            CI checks formatting, runs the tests, builds the firmware and runs clang-tidy on every push. If I tag a version it publishes a release with the .uf2 attached.
+          </p>
+          <p>
+            After the first flash you also never need the BOOTSEL button again. Hold the knob and press both transpose buttons, or open the serial port at 1200 baud, and it reboots into the bootloader on its own.
+          </p>
+        </section>
+
+        <section className="space-y-4">
+          <Heading size="h2">What&apos;s Left</Heading>
+          <p>
+            Incoming MIDI gets read and thrown away right now, so handling that is on the list. So are more knobs and pots for sending CC. The Pico&apos;s second core gets started at boot and then just sits there, and the plan is to use it for generative note patterns.
+          </p>
+          <p>
+            All the firmware, KiCad and FreeCAD files are on{" "}
+            <a href="https://github.com/Logan-Fouts/Plink" className="text-green-700 underline">GitHub</a>.
+          </p>
+        </section>
+      </div>
+    ),
+  },
+  {
     slug: "yamaha-digital-piano-repair",
     title: "Gutting a Yamaha Digital Piano to Fix One Tiny Board",
     date: "November 3, 2026",
